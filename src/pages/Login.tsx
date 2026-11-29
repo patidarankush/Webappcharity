@@ -1,163 +1,105 @@
 import React, { useState } from 'react';
-import { supabase } from '../lib/supabase';
-import { Eye, EyeOff, Lock, Mail, AlertCircle } from 'lucide-react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { supabase } from '../lib/supabase';
+import { ORG_NAME, ORG_TAGLINE, ORG_ADDRESS, APP_NAME, SEASONS, formatDrawDate } from '../config/seasons';
 
 const Login: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const active = SEASONS.find(s => s.status === 'active')!;
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+    setError(null);
     if (!email || !password) {
-      toast.error('Please enter both email and password');
+      setError('Enter your email and password.');
       return;
     }
-
     try {
       setLoading(true);
-      
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password: password,
-      });
-
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (error) {
-        console.error('Login error:', error);
-        if (error.message.includes('Invalid login credentials')) {
-          toast.error('Invalid email or password');
-        } else {
-          toast.error('Login failed. Please try again.');
-        }
+        setError(error.message.includes('Invalid login credentials')
+          ? 'That email and password don\'t match. Check them and try again.'
+          : 'Sign-in failed. Check your internet connection and try again.');
         return;
       }
-
-      if (data.user) {
-        toast.success('Login successful!');
-        // The App component will handle the redirect
-      }
-    } catch (error) {
-      console.error('Login error:', error);
-      toast.error('An unexpected error occurred');
+      toast.success('Signed in');
+    } catch {
+      setError('Sign-in failed. Check your internet connection and try again.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary-50 to-secondary-100 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8">
-        {/* Header */}
-        <div className="text-center">
-          <div className="mx-auto h-16 w-16 bg-primary-600 rounded-full flex items-center justify-center">
-            <Lock className="h-8 w-8 text-white" />
-          </div>
-          <h2 className="mt-6 text-3xl font-bold text-secondary-900">
-            Temple Trust Lottery Management
-          </h2>
-          <p className="mt-2 text-sm text-secondary-600">
-            Sign in to access the lottery management system
-          </p>
+    <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
+      {/* Brand panel */}
+      <div className="relative hidden overflow-hidden bg-primary-900 lg:flex lg:flex-col lg:justify-between lg:p-12">
+        <div className="flex items-center gap-3">
+          <span className="font-hindi text-lg font-semibold leading-snug text-white">{ORG_NAME}</span>
         </div>
 
-        {/* Login Form */}
-        <div className="bg-white rounded-lg shadow-soft p-8">
-          <form className="space-y-6" onSubmit={handleLogin}>
-            {/* Email Field */}
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-secondary-700 mb-2">
-                <Mail className="h-4 w-4 inline mr-1" />
-                Email Address
-              </label>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="input w-full"
-                placeholder="Enter your email address"
-                disabled={loading}
-              />
-            </div>
+        {/* Diary motif: a field of ticket-diary cells, a few marked paid */}
+        <div aria-hidden className="grid grid-cols-[repeat(22,minmax(0,1fr))] gap-1 opacity-90">
+          {Array.from({ length: 22 * 9 }).map((_, i) => {
+            const v = (Math.imul(i + 7, 2654435761) >>> 0) % 11;
+            const color = v < 4 ? 'bg-accent' : v < 6 ? 'bg-success-400' : 'bg-white/10';
+            return <span key={i} className={`aspect-square rounded-[3px] ${color}`} />;
+          })}
+        </div>
 
-            {/* Password Field */}
+        <div>
+          <p className="text-3xl font-semibold leading-tight text-white">
+            Every ticket, diary and rupee<br />for the trust, in one place.
+          </p>
+          <p className="mt-3 text-primary-200">
+            {active.name} ({active.year}): {active.totalTickets.toLocaleString('en-IN')} tickets across {active.totalDiaries.toLocaleString('en-IN')} diaries.
+            {active.drawDate && <> Lucky draw on {formatDrawDate(active.drawDate)}.</>}
+          </p>
+          <p className="mt-6 font-hindi text-sm text-primary-300">{ORG_TAGLINE}<br />{ORG_ADDRESS}</p>
+        </div>
+      </div>
+
+      {/* Form */}
+      <div className="flex items-center justify-center bg-white px-6 py-12">
+        <div className="w-full max-w-sm">
+          <h1 className="text-2xl font-semibold text-secondary-900">Sign in</h1>
+          <p className="mt-1 font-hindi text-sm text-secondary-500">{ORG_NAME}</p>
+          <p className="text-sm text-secondary-500">{APP_NAME}</p>
+
+          <form className="mt-8 space-y-5" onSubmit={handleLogin} noValidate>
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-secondary-700 mb-2">
-                <Lock className="h-4 w-4 inline mr-1" />
-                Password
-              </label>
+              <label htmlFor="email" className="label">Email</label>
+              <input id="email" type="email" autoComplete="email" value={email}
+                onChange={e => setEmail(e.target.value)} className="input h-11" disabled={loading} autoFocus />
+            </div>
+            <div>
+              <label htmlFor="password" className="label">Password</label>
               <div className="relative">
-                <input
-                  id="password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="input w-full pr-10"
-                  placeholder="Enter your password"
-                  disabled={loading}
-                />
-                <button
-                  type="button"
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                  onClick={() => setShowPassword(!showPassword)}
-                  disabled={loading}
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4 text-secondary-400" />
-                  ) : (
-                    <Eye className="h-4 w-4 text-secondary-400" />
-                  )}
+                <input id="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password"
+                  value={password} onChange={e => setPassword(e.target.value)} className="input h-11 pr-11" disabled={loading} />
+                <button type="button" onClick={() => setShowPassword(s => !s)}
+                  className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-secondary-400 hover:text-secondary-700"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}>
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
             </div>
 
-            {/* Login Button */}
-            <div>
-              <button
-                type="submit"
-                disabled={loading}
-                className="btn btn-primary w-full"
-              >
-                {loading ? (
-                  <div className="flex items-center justify-center">
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                    Signing in...
-                  </div>
-                ) : (
-                  'Sign In'
-                )}
-              </button>
-            </div>
+            {error && <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger-700">{error}</p>}
+
+            <button type="submit" disabled={loading} className="btn-primary btn-lg w-full">
+              {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Signing in…</> : 'Sign in'}
+            </button>
           </form>
 
-          {/* Info Message */}
-          <div className="mt-6 p-4 bg-info-50 border border-info-200 rounded-md">
-            <div className="flex">
-              <AlertCircle className="h-5 w-5 text-info-600 mr-2 mt-0.5" />
-              <div className="text-sm text-info-700">
-                <p className="font-medium">Access Information</p>
-                <p className="mt-1">
-                  Contact your administrator for login credentials. 
-                  This system is restricted to authorized personnel only.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="text-center">
-          <p className="text-xs text-secondary-500">
-            © 2025 Temple Trust Lottery Management System
+          <p className="mt-8 text-xs text-secondary-500">
+            For trust staff only. Ask your administrator if you need an account.
           </p>
         </div>
       </div>
@@ -166,12 +108,3 @@ const Login: React.FC = () => {
 };
 
 export default Login;
-
-
-
-
-
-
-
-
-

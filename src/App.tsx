@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './contexts/AuthContext';
+import { SeasonProvider } from './contexts/SeasonContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
@@ -11,16 +12,16 @@ import Search from './pages/Search';
 import Winners from './pages/Winners';
 import PublicWinners from './pages/PublicWinners';
 
+// The public winners screen can be pinned to a season with ?season=season1
+const urlSeason = new URLSearchParams(window.location.search).get('season') ?? undefined;
+
 function App() {
   return (
     <AuthProvider>
-      <Router>
-        <div className="min-h-screen bg-secondary-50">
+      <SeasonProvider initialSeasonId={urlSeason}>
+        <Router>
           <Routes>
-            {/* Public route - no authentication required */}
             <Route path="/public-winners" element={<PublicWinners />} />
-            
-            {/* Protected routes - require authentication */}
             <Route
               path="/*"
               element={
@@ -38,32 +39,17 @@ function App() {
               }
             />
           </Routes>
-          <Toaster 
+          <Toaster
             position="top-right"
             toastOptions={{
-              duration: 4000,
-              style: {
-                background: '#363636',
-                color: '#fff',
-              },
-              success: {
-                duration: 3000,
-                iconTheme: {
-                  primary: '#22c55e',
-                  secondary: '#fff',
-                },
-              },
-              error: {
-                duration: 5000,
-                iconTheme: {
-                  primary: '#ef4444',
-                  secondary: '#fff',
-                },
-              },
+              duration: 3500,
+              style: { background: '#161C3F', color: '#fff', borderRadius: '10px', fontSize: '14px' },
+              success: { iconTheme: { primary: '#3FA875', secondary: '#fff' } },
+              error: { duration: 6000, iconTheme: { primary: '#DE5656', secondary: '#fff' } },
             }}
           />
-        </div>
-      </Router>
+        </Router>
+      </SeasonProvider>
     </AuthProvider>
   );
 }
