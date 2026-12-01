@@ -1,4 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
+import { SEASONS } from '../config/seasons';
+import { diaryForTicket, ticketRangeForDiary } from './diary';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -123,7 +125,8 @@ export interface PrizeCategory {
   created_at: string;
 }
 
-// Prize categories with quantities
+// Season 1 prize list. Pages should read prizes from the season's
+// prize_summary view (getPrizeSummary) – kept only as a fallback.
 export const PRIZE_CATEGORIES = [
   { name: 'THAR CAR', quantity: 1 },
   { name: 'SWIFT CAR', quantity: 1 },
@@ -155,27 +158,18 @@ export const PRIZE_CATEGORIES = [
   { name: 'Photo Frame', quantity: 108 }
 ] as const;
 
-// Helper function to get diary number from lottery number
+// Diary/ticket helpers – thin wrappers over lib/diary.ts (single source of the
+// "last diary has 3 tickets" rule). Both seasons share this structure.
+const STRUCTURE = SEASONS[0];
+
 export function getDiaryFromLotteryNumber(lotteryNumber: number): number {
-  if (lotteryNumber <= 39996) {
-    return Math.ceil(lotteryNumber / 22);
-  } else {
-    return 1819; // Last diary
-  }
+  return diaryForTicket(STRUCTURE, lotteryNumber);
 }
 
-// Helper function to get ticket range for a diary
 export function getTicketRangeForDiary(diaryNumber: number): { start: number; end: number } {
-  if (diaryNumber === 1819) {
-    return { start: 39997, end: 39999 };
-  } else {
-    const start = (diaryNumber - 1) * 22 + 1;
-    const end = diaryNumber * 22;
-    return { start, end };
-  }
+  return ticketRangeForDiary(STRUCTURE, diaryNumber);
 }
 
-// Helper function to validate lottery number for diary
 export function validateLotteryNumberForDiary(lotteryNumber: number, diaryNumber: number): boolean {
   const range = getTicketRangeForDiary(diaryNumber);
   return lotteryNumber >= range.start && lotteryNumber <= range.end;
@@ -212,8 +206,8 @@ export interface MissingTicketsResult {
   grouped_by_diary: { diary_number: number; missing_count: number; missing_numbers: number[] }[];
 }
 
-// Function to get missing lottery tickets (1-39999)
-export async function getMissingTickets(): Promise<MissingTicketsResult> {
+// Function to get missing lottery tickets (1 .. totalTickets)
+export async function getMissingTickets(db: any = supabase): Promise<MissingTicketsResult> {
   try {
     // Fetch ALL existing lottery numbers with pagination to handle Supabase's default limit
     let allExistingTickets: { lottery_number: number }[] = [];
@@ -222,7 +216,7 @@ export async function getMissingTickets(): Promise<MissingTicketsResult> {
     let hasMore = true;
 
     while (hasMore) {
-      const { data: ticketsPage, error } = await supabase
+      const { data: ticketsPage, error } = await db
         .from('ticket_sales')
         .select('lottery_number')
         .order('lottery_number', { ascending: true })
@@ -247,8 +241,8 @@ export async function getMissingTickets(): Promise<MissingTicketsResult> {
 
     console.log(`Fetched ${allExistingTickets.length} existing tickets from database`);
 
-    // Generate all possible lottery numbers (1-39999)
-    const allNumbers = Array.from({ length: 39999 }, (_, i) => i + 1);
+    // Generate all possible lottery numbers (1 .. totalTickets)
+    const allNumbers = Array.from({ length: STRUCTURE.totalTickets }, (_, i) => i + 1);
 
     // Find missing numbers
     const missingNumbers = allNumbers.filter(num => !existingNumbers.has(num));
