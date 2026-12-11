@@ -407,7 +407,46 @@ const Winners: React.FC = () => {
                 }
               />
             ) : (
-              <div className="table-wrap border-t border-secondary-100">
+              <>
+              {/* Phones: one card per winner */}
+              <ul className="divide-y divide-secondary-100 border-t border-secondary-100 sm:hidden">
+                {filteredWinners.map(w => {
+                  const hi = hindiName(w.prize_category);
+                  return (
+                    <li key={w.id} className="flex items-start gap-2 px-4 py-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-base font-semibold tracking-wider text-secondary-900 tabular">
+                            {formatLotteryNumber(w.lottery_number)}
+                          </span>
+                          <span className="text-xs text-secondary-500 tabular">Diary {w.diary_number ?? '—'}</span>
+                        </div>
+                        <p className="mt-0.5 break-words font-medium leading-snug text-secondary-900">{w.winner_name}</p>
+                        <p className="text-xs text-secondary-500 tabular">{w.winner_contact}</p>
+                        <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="badge-info max-w-full whitespace-normal">
+                            <Trophy className="h-3 w-3 shrink-0" />
+                            <span className="break-words">{w.prize_category}</span>
+                          </span>
+                          {hi && <span className="font-hindi text-xs text-secondary-500" lang="hi">{hi}</span>}
+                        </p>
+                        <p className="mt-1 text-xs text-secondary-400">{formatDateTime(w.registered_at)}</p>
+                      </div>
+                      {canEdit && (
+                        <div className="-mr-2 flex shrink-0 flex-col">
+                          <button className="btn-icon" onClick={() => setEditingWinner(w)} aria-label={`Edit winner ${formatLotteryNumber(w.lottery_number)}`}>
+                            <Edit className="h-4 w-4" />
+                          </button>
+                          <button className="btn-icon hover:bg-danger-50 hover:text-danger-600" onClick={() => setDeletingWinner(w)} aria-label={`Delete winner ${formatLotteryNumber(w.lottery_number)}`}>
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="table-wrap hidden border-t border-secondary-100 sm:block">
                 <table className="table">
                   <thead className="table-header">
                     <tr>
@@ -475,6 +514,7 @@ const Winners: React.FC = () => {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </section>
         </>
@@ -990,7 +1030,42 @@ const PrizeManagerModal: React.FC<{
               />
             </div>
           ) : (
-            <div className="table-wrap rounded-lg border border-secondary-100">
+            <>
+            {/* Phones: one card per prize */}
+            <ul className="divide-y divide-secondary-100 rounded-xl border border-secondary-200 sm:hidden">
+              {rows.map((p, i) => {
+                const won = wonOf(p);
+                return (
+                  <li key={p.id} className={cx('flex items-start gap-3 px-3 py-3', editingId === p.id && 'bg-accent-soft')}>
+                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-secondary-100 text-xs font-semibold text-secondary-600 tabular">{i + 1}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words font-medium leading-snug text-secondary-900">{p.category_name}</p>
+                      {p.name_hi && <p className="break-words font-hindi text-sm text-secondary-600" lang="hi">{p.name_hi}</p>}
+                      <p className="mt-0.5 text-xs text-secondary-500">
+                        <span className="tabular">{formatNumber(p.total_quantity)}</span> in total · <span className="tabular">{won}</span> won
+                        {p.cash_option && <span className="font-hindi" lang="hi"> · {p.cash_option}</span>}
+                      </p>
+                      <div className="-ml-2 mt-1 flex items-center gap-0.5">
+                        <button type="button" className="btn-icon" onClick={() => move(i, -1)} disabled={busy || i === 0} aria-label={`Move ${p.category_name} up`}>
+                          <ArrowUp className="h-4 w-4" />
+                        </button>
+                        <button type="button" className="btn-icon" onClick={() => move(i, 1)} disabled={busy || i === rows.length - 1} aria-label={`Move ${p.category_name} down`}>
+                          <ArrowDown className="h-4 w-4" />
+                        </button>
+                        <button type="button" className="btn-icon" onClick={() => startEdit(p)} disabled={busy} aria-label={`Edit ${p.category_name}`}>
+                          <Edit className="h-4 w-4" />
+                        </button>
+                        <button type="button" className="btn-icon hover:bg-danger-50 hover:text-danger-600" onClick={() => setDeleting(p)} disabled={busy || won > 0}
+                          aria-label={won > 0 ? `Can't delete ${p.category_name}: it already has winners` : `Delete ${p.category_name}`}>
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="table-wrap hidden rounded-lg border border-secondary-100 sm:block">
               <table className="table">
                 <thead className="table-header">
                   <tr>
@@ -1089,6 +1164,7 @@ const PrizeManagerModal: React.FC<{
                 </tbody>
               </table>
             </div>
+            </>
           )}
 
           <form onSubmit={submit} noValidate className="space-y-4 rounded-lg border border-secondary-100 bg-secondary-50 p-4">
