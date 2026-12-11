@@ -195,7 +195,34 @@ const Dashboard: React.FC = () => {
         {topIssuers.length === 0 ? (
           <EmptyState title="No issuer activity yet" description="Allot diaries to issuers to see who to follow up with." action={<Link to="/diaries" className="btn-secondary btn-sm">Go to diaries</Link>} />
         ) : (
-          <div className="table-wrap">
+          <>
+          {/* Phones: one card per issuer */}
+          <ul className="divide-y divide-secondary-100 border-t border-secondary-100 sm:hidden">
+            {topIssuers.map(i => (
+              <li key={i.issuer_id} className="px-4 py-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="break-words font-medium leading-snug text-secondary-900">{i.issuer_name}</p>
+                    <a href={`tel:${i.contact_number}`} className="mt-0.5 inline-flex items-center gap-1 py-0.5 text-xs text-primary-600">
+                      <Phone className="h-3 w-3" /> {i.contact_number}
+                    </a>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className={cx('font-semibold tabular', i.amount_pending > 0 ? 'text-warning-700' : 'text-secondary-400')}>{formatINR(i.amount_pending)}</p>
+                    <p className="text-xs text-secondary-500">pending</p>
+                  </div>
+                </div>
+                <div className="mt-2 flex items-center gap-2">
+                  <ProgressBar value={i.collection_pct} max={100} tone="paid" className="h-1.5" />
+                  <span className="shrink-0 text-xs text-secondary-500 tabular">{Math.round(i.collection_pct)}% paid</span>
+                </div>
+                <p className="mt-1 text-xs text-secondary-500 tabular">
+                  {i.diaries_held} diaries · {i.diaries_paid} paid · {formatINR(i.amount_collected)} collected
+                </p>
+              </li>
+            ))}
+          </ul>
+          <div className="table-wrap hidden sm:block">
             <table className="table">
               <thead className="table-header">
                 <tr>
@@ -231,6 +258,7 @@ const Dashboard: React.FC = () => {
               </tbody>
             </table>
           </div>
+          </>
         )}
         <div className="border-t border-secondary-100 px-5 py-3 text-right">
           <Link to="/diaries" className="text-sm font-medium text-primary-600 hover:text-primary-800">See all {formatNumber(issuers.length)} issuers</Link>

@@ -223,7 +223,10 @@ const PublicWinners: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-primary-900 text-white antialiased">
-      <div className="mx-auto flex min-h-screen max-w-[1920px] flex-col px-4 py-5 sm:px-8 lg:px-10 lg:py-6">
+      <div
+        className="mx-auto flex min-h-screen max-w-[1920px] flex-col px-4 py-5 sm:px-8 lg:px-10 lg:py-6"
+        style={{ paddingTop: 'max(1.25rem, env(safe-area-inset-top))', paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
+      >
         {/* Header */}
         <header className="flex flex-col gap-4 border-b border-white/10 pb-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">

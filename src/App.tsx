@@ -40,7 +40,8 @@ function App() {
             />
           </Routes>
           <Toaster
-            position="top-right"
+            position={window.matchMedia('(max-width: 639px)').matches ? 'top-center' : 'top-right'}
+            containerStyle={{ top: 'calc(env(safe-area-inset-top) + 12px)' }}
             toastOptions={{
               duration: 3500,
               style: { background: '#161C3F', color: '#fff', borderRadius: '10px', fontSize: '14px' },

@@ -710,7 +710,22 @@ const ReportModal: React.FC<{
           own.length === 0 ? (
             <EmptyState icon={BookOpen} title="No diaries yet" description="This issuer has not been given any diaries this season." />
           ) : (
-            <div className="table-wrap max-h-[45vh] overflow-y-auto rounded-xl border border-secondary-200">
+            <>
+            <ul className="divide-y divide-secondary-100 rounded-xl border border-secondary-200 sm:hidden">
+              {own.map(d => (
+                <li key={d.diary_id} className="px-3 py-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-secondary-900 tabular">Diary {d.diary_number}</span>
+                    <StatusBadge status={d.status} />
+                  </div>
+                  <p className="mt-0.5 text-xs text-secondary-500 tabular">
+                    {pad(d.ticket_start_range)}–{pad(d.ticket_end_range)} · {d.tickets_sold}/{d.total_tickets} sold · {formatINR(d.expected_amount)}
+                  </p>
+                  <p className="text-xs text-secondary-400">Allotted {formatDate(d.allotment_date)}</p>
+                </li>
+              ))}
+            </ul>
+            <div className="table-wrap hidden max-h-[45vh] overflow-y-auto rounded-xl border border-secondary-200 sm:block">
               <table className="table">
                 <thead className="table-header sticky top-0">
                   <tr>
@@ -736,6 +751,7 @@ const ReportModal: React.FC<{
                 </tbody>
               </table>
             </div>
+            </>
           )
         ) : error ? (
           <ErrorState error={error} onRetry={load} />
@@ -744,7 +760,22 @@ const ReportModal: React.FC<{
         ) : tickets.length === 0 ? (
           <EmptyState title="No tickets recorded yet" description="Tickets sold by this issuer will appear here once they are entered." />
         ) : (
-          <div className="table-wrap max-h-[45vh] overflow-y-auto rounded-xl border border-secondary-200">
+          <>
+          <ul className="divide-y divide-secondary-100 rounded-xl border border-secondary-200 sm:hidden">
+            {tickets.map(t => (
+              <li key={t.id} className="px-3 py-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono font-semibold tracking-wider text-secondary-900 tabular">{pad(t.lottery_number)}</span>
+                  <span className="text-sm font-medium tabular">{formatINR(t.amount_paid)}</span>
+                </div>
+                <p className="break-words text-sm text-secondary-800">{t.purchaser_name}</p>
+                <p className="text-xs text-secondary-500 tabular">
+                  {t.purchaser_contact} · Diary {t.diary_id ? diaryNumberById.get(t.diary_id) ?? '—' : '—'} · {formatDate(t.purchase_date)}
+                </p>
+              </li>
+            ))}
+          </ul>
+          <div className="table-wrap hidden max-h-[45vh] overflow-y-auto rounded-xl border border-secondary-200 sm:block">
             <table className="table">
               <thead className="table-header sticky top-0">
                 <tr>
@@ -770,6 +801,7 @@ const ReportModal: React.FC<{
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
     </Modal>

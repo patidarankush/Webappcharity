@@ -21,11 +21,27 @@
 
 @layer base {
   * { @apply border-secondary-200; }
-  html { -webkit-text-size-adjust: 100%; }
+  html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
   body {
     @apply bg-secondary-50 text-secondary-800 font-sans antialiased;
     font-feature-settings: 'ss01' 1;
+    overscroll-behavior-y: none;
+    /* long names / addresses wrap instead of pushing past the screen edge */
+    overflow-wrap: break-word;
   }
+  /* Grid and flex children may shrink below their content (stops wide inputs spilling into the next column) */
+  .grid > * { min-width: 0; }
+  svg { flex-shrink: 0; }
+  input, select, textarea { min-width: 0; max-width: 100%; }
+  /* Date fields: iOS Safari gives them a fixed intrinsic width and centred text, so side-by-side dates overlap */
+  input[type='date'], input[type='time'], input[type='datetime-local'] {
+    -webkit-appearance: none; appearance: none; display: block; width: 100%;
+  }
+  input::-webkit-date-and-time-value { text-align: left; min-height: 1.5em; }
+  input[type='date']::-webkit-calendar-picker-indicator { margin-left: 2px; padding: 0; }
+  ::placeholder { text-overflow: ellipsis; }
+  /* Taps respond immediately (no 300 ms double-tap-zoom wait) */
+  a, button, [role='button'], input, select, textarea, label { touch-action: manipulation; }
   h1, h2, h3 { letter-spacing: -0.01em; }
   :focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; }
   ::selection { background: rgb(var(--accent) / 0.25); }
@@ -39,8 +55,9 @@
 
   /* Buttons */
   .btn {
-    @apply inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold whitespace-nowrap
-           transition-colors duration-150 disabled:opacity-50 disabled:pointer-events-none select-none;
+    @apply inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold whitespace-nowrap
+           transition duration-150 disabled:opacity-50 disabled:pointer-events-none select-none
+           active:scale-[0.98] sm:h-10 sm:rounded-lg;
   }
   .btn-primary   { @apply btn bg-primary-800 text-white hover:bg-primary-700 active:bg-primary-900 shadow-soft; }
   .btn-accent    { @apply btn bg-accent text-primary-900 hover:bg-accent-strong hover:text-white shadow-soft; }
@@ -49,16 +66,17 @@
   .btn-success   { @apply btn bg-success-500 text-white hover:bg-success-600; }
   .btn-warning   { @apply btn bg-warning-400 text-warning-900 hover:bg-warning-500; }
   .btn-danger    { @apply btn bg-danger-500 text-white hover:bg-danger-600; }
-  .btn-sm { @apply h-8 px-3 text-xs; }
-  .btn-md { @apply h-10 px-4; }
+  .btn-sm { @apply h-9 px-3 text-xs sm:h-8; }
+  .btn-md { @apply h-11 px-4 sm:h-10; }
   .btn-lg { @apply h-12 px-6 text-base; }
-  .btn-icon { @apply btn h-9 w-9 p-0 text-secondary-500 hover:bg-secondary-100 hover:text-secondary-900; }
+  .btn-icon { @apply btn h-10 w-10 p-0 text-secondary-500 hover:bg-secondary-100 hover:text-secondary-900 sm:h-9 sm:w-9; }
 
   /* Forms */
   .label { @apply block text-sm font-medium text-secondary-700 mb-1.5; }
   .help  { @apply mt-1 text-xs text-secondary-500; }
   .input {
-    @apply flex h-10 w-full rounded-lg border border-secondary-300 bg-white px-3 text-sm text-secondary-900
+    @apply flex h-12 w-full rounded-xl border border-secondary-300 bg-white px-3 text-base text-secondary-900
+           sm:h-10 sm:rounded-lg sm:text-sm
            placeholder:text-secondary-400 transition-shadow
            focus:outline-none focus:border-accent focus:shadow-ring
            disabled:cursor-not-allowed disabled:bg-secondary-50 disabled:text-secondary-500;
@@ -105,7 +123,7 @@
 
   /* Segmented control / tabs */
   .tabs { @apply inline-flex rounded-lg bg-secondary-100 p-1 gap-1; }
-  .tab  { @apply px-3 h-8 rounded-md text-sm font-medium text-secondary-600 hover:text-secondary-900 transition-colors; }
+  .tab  { @apply px-3 h-9 rounded-md text-sm font-medium text-secondary-600 hover:text-secondary-900 transition-colors sm:h-8; }
   .tab-active { @apply bg-white text-secondary-900 shadow-soft; }
 }
 
@@ -115,3 +133,23 @@
 /* We render our own clear buttons in search fields */
 input[type='search']::-webkit-search-cancel-button,
 input[type='search']::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+
+/* ------------------------------------------------------------------ */
+/* Mobile app shell                                                    */
+/* ------------------------------------------------------------------ */
+.pt-safe { padding-top: env(safe-area-inset-top); }
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+.mb-safe { margin-bottom: env(safe-area-inset-bottom); }
+/* room under the page for the bottom tab bar (64px + home indicator) */
+.pb-tabbar { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+@media (min-width: 1024px) { .pb-tabbar { padding-bottom: 2rem; } }
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+.animate-sheet { animation: sheet-up 0.26s cubic-bezier(0.32, 0.72, 0, 1); }
+.animate-fade { animation: fade-in 0.2s ease-out; }
+@media (min-width: 640px) { .animate-sheet { animation: pop-in 0.18s ease-out; } }

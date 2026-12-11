@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, Inbox, Archive, Loader2 } from 'lucide-react';
 import { DIARY_STATUS } from '../lib/status';
 import type { DiaryStatus } from '../lib/data';
@@ -6,18 +6,42 @@ import { useSeason } from '../contexts/SeasonContext';
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
+/* ---------- Keyboard-aware viewport (phones) ---------- */
+/**
+ * The part of the screen not covered by the on-screen keyboard.
+ * iOS Safari keeps fixed elements under the keyboard, so sheets size themselves to this.
+ */
+function useVisualViewport(active: boolean) {
+  const [box, setBox] = useState<{ height: number; top: number } | null>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!active || !vv) return;
+    const update = () => setBox({ height: vv.height, top: vv.offsetTop });
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => { vv.removeEventListener('resize', update); vv.removeEventListener('scroll', update); setBox(null); };
+  }, [active]);
+  return box;
+}
+
 /* ---------- Page header ---------- */
 export const PageHeader: React.FC<{
   title: string;
   description?: React.ReactNode;
   actions?: React.ReactNode;
 }> = ({ title, description, actions }) => (
-  <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-    <div className="min-w-0">
-      <h1 className="text-2xl font-semibold tracking-tight text-secondary-900 sm:text-[1.75rem]">{title}</h1>
+  <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+    <div className="min-w-0 px-1 sm:px-0">
+      <h1 className="text-[1.6rem] font-bold leading-tight tracking-tight text-secondary-900 sm:text-[1.75rem] sm:font-semibold">{title}</h1>
       {description && <p className="mt-1 max-w-2xl text-sm text-secondary-500">{description}</p>}
     </div>
-    {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    {actions && (
+      // Phones: buttons share the width and wrap onto a second line instead of running off-screen
+      <div className="flex flex-wrap items-center gap-2 [&>*]:min-w-[calc(50%-0.25rem)] [&>*]:flex-1 sm:[&>*]:min-w-0 sm:[&>*]:flex-none">
+        {actions}
+      </div>
+    )}
   </div>
 );
 
@@ -57,7 +81,7 @@ export const Metric: React.FC<{
     accent: 'bg-accent-soft text-accent-ink',
   }[tone];
   return (
-    <div className={cx('card p-5', className)}>
+    <div className={cx('card p-4 sm:p-5', className)}>
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-medium text-secondary-500">{label}</p>
         {Icon && (
@@ -120,28 +144,65 @@ export const Modal: React.FC<{
   footer?: React.ReactNode;
   size?: 'sm' | 'md' | 'lg' | 'xl';
 }> = ({ open, onClose, title, description, children, footer, size = 'md' }) => {
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const vv = useVisualViewport(open);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     document.addEventListener('keydown', onKey);
+    // Lock the page behind the sheet (also stops iOS scrolling the page under it)
+    const { overflow } = document.body.style;
     document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = overflow; };
   }, [open, onClose]);
+
+  // Phones: keep the focused field visible above the keyboard
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!open || !body) return;
+    const onFocus = (e: FocusEvent) => {
+      const el = e.target as HTMLElement;
+      if (!el.matches('input, textarea, select') || window.innerWidth >= 640) return;
+      setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 320);
+    };
+    body.addEventListener('focusin', onFocus);
+    return () => body.removeEventListener('focusin', onFocus);
+  }, [open]);
+
   if (!open) return null;
   const w = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' }[size];
+  const keyboardOpen = !!vv && vv.height < window.innerHeight - 80;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="absolute inset-0 bg-primary-900/40 backdrop-blur-[2px]" onClick={onClose} />
-      <div className={cx('relative flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-strong sm:rounded-2xl', w)}>
-        <div className="flex items-start justify-between gap-4 border-b border-secondary-100 px-6 py-4">
-          <div>
-            <h2 className="text-lg font-semibold text-secondary-900">{title}</h2>
+    <div
+      className="fixed inset-x-0 top-0 z-50 flex h-[100dvh] items-end justify-center sm:items-center sm:p-4"
+      style={vv ? { height: vv.height, top: vv.top } : undefined}
+      role="dialog" aria-modal="true" aria-label={title}
+    >
+      <div className="animate-fade absolute inset-0 bg-primary-900/45 backdrop-blur-[2px]" onClick={onClose} />
+      <div className={cx(
+        'animate-sheet relative flex max-h-[94%] w-full flex-col rounded-t-3xl bg-white shadow-strong sm:max-h-[92vh] sm:rounded-2xl', w,
+      )}>
+        {/* Grab handle (phones) */}
+        <div className="flex justify-center pt-2 sm:hidden" aria-hidden><span className="h-1.5 w-10 rounded-full bg-secondary-200" /></div>
+        <div className="flex items-start justify-between gap-4 border-b border-secondary-100 px-5 pb-3 pt-2 sm:px-6 sm:py-4">
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold leading-snug text-secondary-900">{title}</h2>
             {description && <p className="mt-0.5 text-sm text-secondary-500">{description}</p>}
           </div>
-          <button className="btn-icon -mr-2" onClick={onClose} aria-label="Close"><X className="h-5 w-5" /></button>
+          <button className="btn-icon -mr-2 shrink-0" onClick={onClose} aria-label="Close"><X className="h-5 w-5" /></button>
         </div>
-        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-secondary-100 px-6 py-4">{footer}</div>}
+        <div ref={bodyRef} className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6 sm:py-5">{children}</div>
+        {footer && (
+          <div className={cx(
+            'flex flex-wrap justify-end gap-2 border-t border-secondary-100 px-5 pt-3 sm:flex-nowrap sm:px-6 sm:py-4',
+            '[&>*]:flex-1 sm:[&>*]:flex-none',
+            // Above the home indicator, unless the keyboard is covering it anyway
+            keyboardOpen ? 'pb-3' : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]',
+          )}>
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );

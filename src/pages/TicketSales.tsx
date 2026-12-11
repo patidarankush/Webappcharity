@@ -14,6 +14,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useSearchParams } from 'react-router-dom';
 import { useSeason, SeasonDb } from '../contexts/SeasonContext';
 import { CheckCircle2 } from 'lucide-react';
 import { useSpeech, getVoiceLang, spokenToDigits, VoiceLang } from '../lib/speech';
@@ -253,29 +254,39 @@ const SaleFormModal: React.FC<{
   const speech = useSpeech();
   const [voiceLang, setVoiceLangState] = useState<VoiceLang>(getVoiceLang);
   type VoiceField = 'lottery' | 'purchaser_name' | 'purchaser_address' | 'purchaser_contact';
+  const VOICE_LABEL: Record<VoiceField, string> = {
+    lottery: 'Lottery number', purchaser_name: 'Name', purchaser_address: 'Address', purchaser_contact: 'Mobile',
+  };
   const voice = (id: VoiceField, label: string) => ({
     label,
     listening: speech.listeningId === id,
     onStop: speech.stop,
-    onStart: () =>
-      speech.start(id, voiceLang, text => {
+    onStart: () => {
+      // Name / address: speech is added after whatever is already typed.
+      // Each live update replaces the spoken part, so the field always shows exactly what is understood.
+      const base = id === 'purchaser_name' || id === 'purchaser_address' ? values[id].trim() : '';
+      speech.start(id, voiceLang, (text, final) => {
         if (id === 'lottery') {
           const d = spokenToDigits(text).slice(0, 5);
-          if (d) { setLotteryTouched(true); setValues(v => ({ ...v, lottery: d })); }
+          if (d) setValues(v => ({ ...v, lottery: d }));
+          if (final) setLotteryTouched(true);
         } else if (id === 'purchaser_contact') {
-          const d = spokenToDigits(text).slice(-10);
+          const all = spokenToDigits(text);
+          const d = all.length > 10 ? all.slice(-10) : all; // drop a spoken "+91" prefix
           if (d) setValues(v => ({ ...v, purchaser_contact: d }));
         } else {
-          // name / address: add to what is already typed
-          setValues(v => ({ ...v, [id]: v[id] ? `${v[id]} ${text}` : text }));
+          setValues(v => ({ ...v, [id]: base ? `${base} ${text}` : text }));
         }
-        setErrors(er => ({ ...er, [id]: undefined }));
-      }),
+        if (final) setErrors(er => ({ ...er, [id]: undefined }));
+      });
+    },
   });
+  const listeningField = speech.listeningId as VoiceField | null;
+  const listenCls = (id: VoiceField) => speech.listeningId === id && '!border-danger-400 !shadow-[0_0_0_4px_rgba(201,58,58,0.15)] bg-danger-50/30';
 
   // Reset whenever the modal opens.
   useEffect(() => {
-    if (!open) { speech.stop(); return; }
+    if (!open) { speech.cancel(); return; }
     if (editing) {
       setValues({
         lottery: formatLotteryNumber(editing.lottery_number),
@@ -470,21 +481,19 @@ const SaleFormModal: React.FC<{
       title={editing ? `Edit sale of ticket ${formatLotteryNumber(editing.lottery_number)}` : 'Record a sale'}
       description={editing ? undefined : `${season.name} · one ticket at a time`}
       footer={
-        <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
-          <div className="flex flex-col-reverse gap-2 sm:flex-row">
-            <button type="button" className="btn-secondary btn-md" onClick={onClose} disabled={saving}>
+        <div className="flex w-full items-center justify-end gap-2">
+            <button type="button" className={cx('btn-secondary btn-md', stickyNext ? 'flex-1 sm:flex-none' : 'hidden sm:inline-flex')} onClick={onClose} disabled={saving}>
               {stickyNext ? 'Done' : 'Cancel'}
             </button>
             {!editing && (
-              <button type="button" className="btn-secondary btn-md" onClick={() => { setStickyNext(true); submit(true); }} disabled={saving}>
-                Save and record next
+              <button type="button" className="btn-secondary btn-md flex-1 sm:flex-none" onClick={() => { setStickyNext(true); submit(true); }} disabled={saving}>
+                <span className="sm:hidden">Save + next</span><span className="hidden sm:inline">Save and record next</span>
               </button>
             )}
-            <button type="button" className="btn-primary btn-md" onClick={() => submit(false)} disabled={saving}>
+            <button type="button" className="btn-primary btn-md flex-1 sm:flex-none" onClick={() => submit(false)} disabled={saving}>
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
               {editing ? 'Save changes' : 'Save sale'}
             </button>
-          </div>
         </div>
       }
     >
@@ -497,6 +506,34 @@ const SaleFormModal: React.FC<{
       >
         <VoiceLangToggle lang={voiceLang} onChange={setVoiceLangState} />
         {speech.error && <p role="alert" className="rounded-lg bg-warning-50 px-3 py-2 text-xs text-warning-800">{speech.error}</p>}
+        {/* Live voice status: what is being heard, then what was filled in */}
+        {listeningField ? (
+          <div aria-live="polite" className="sticky top-0 z-10 rounded-xl border border-danger-200 bg-danger-50 px-3 py-2 shadow-soft">
+            <p className="flex items-center gap-2 text-xs font-semibold text-danger-700">
+              <span className="relative flex h-2.5 w-2.5 shrink-0">
+                <span className="absolute inline-flex h-full w-full rounded-full bg-danger-400 opacity-75 motion-safe:animate-ping" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-danger-500" />
+              </span>
+              Listening for {VOICE_LABEL[listeningField]} · {voiceLang === 'hi-IN' ? 'हिंदी' : 'English'}
+              <button type="button" onClick={speech.stop} className="ml-auto rounded-md px-2 py-1 text-xs font-semibold text-danger-700 underline-offset-2 hover:underline">Done</button>
+            </p>
+            <p className="mt-1 min-h-[1.5rem] break-words text-base leading-snug text-secondary-900">
+              {speech.interim ? <>“{speech.interim}”</> : <span className="text-secondary-400">Speak now…</span>}
+            </p>
+            {speech.interim && (listeningField === 'lottery' || listeningField === 'purchaser_contact') && (
+              <p className="text-xs text-secondary-600">
+                Numbers understood: <span className="font-mono font-semibold tracking-wider tabular">{spokenToDigits(speech.interim) || '—'}</span>
+              </p>
+            )}
+          </div>
+        ) : speech.heard && !speech.error ? (
+          <p aria-live="polite" className="flex items-start gap-2 rounded-xl border border-success-200 bg-success-50 px-3 py-2 text-sm text-success-800">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+            <span className="min-w-0 break-words">
+              {VOICE_LABEL[speech.heard.id as VoiceField] ?? 'Field'} filled from voice: “{speech.heard.text}”. Check it before saving.
+            </span>
+          </p>
+        ) : null}
 
         {/* Same order as the printed ticket: number, date, name, address, mobile, issuer */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1.2fr_1fr]">
@@ -510,7 +547,7 @@ const SaleFormModal: React.FC<{
           <input
             id="sale-lottery"
             ref={lotteryRef}
-            className={cx('input pr-10 font-mono text-lg tracking-widest tabular', lotteryLiveError && 'border-danger-400')}
+            className={cx('input pr-12 sm:pr-10 font-mono text-lg tracking-widest tabular', lotteryLiveError && 'border-danger-400', listenCls('lottery'))}
             inputMode="numeric"
             autoComplete="off"
             maxLength={5}
@@ -590,7 +627,7 @@ const SaleFormModal: React.FC<{
             <input
               id="sale-purchaser_name"
               ref={nameRef}
-              className="input pr-10"
+              className={cx('input pr-12 sm:pr-10', listenCls('purchaser_name'))}
               autoComplete="off"
               value={values.purchaser_name}
               onChange={set('purchaser_name')}
@@ -604,7 +641,7 @@ const SaleFormModal: React.FC<{
           <div className="relative">
             <textarea
               id="sale-purchaser_address"
-              className="input resize-none pr-10"
+              className={cx('input resize-none pr-12 sm:pr-10', listenCls('purchaser_address'))}
               rows={2}
               value={values.purchaser_address}
               onChange={set('purchaser_address')}
@@ -618,7 +655,7 @@ const SaleFormModal: React.FC<{
           <div className="relative">
           <input
             id="sale-purchaser_contact"
-            className="input pr-10 tabular tracking-wide"
+            className={cx('input pr-12 sm:pr-10 tabular tracking-wide', listenCls('purchaser_contact'))}
             type="tel"
             inputMode="numeric"
             autoComplete="off"
@@ -700,6 +737,15 @@ const TicketSales: React.FC = () => {
   const [exporting, setExporting] = useState(false);
 
   const reqRef = useRef(0);
+
+  // Home-screen shortcut "Record a sale" opens /tickets?new=1
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    if (searchParams.get('new') !== '1') return;
+    setSearchParams({}, { replace: true });
+    if (canEdit) { setEditing(null); setFormOpen(true); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, canEdit]);
 
   const hasFilters = !!(filters.search.trim() || filters.issuerId || filters.dateFrom || filters.dateTo);
 
@@ -882,7 +928,7 @@ const TicketSales: React.FC = () => {
                 id="sales-search"
                 type="search"
                 className="input pl-9"
-                placeholder="Lottery no., name, phone or “diary 56”"
+                placeholder="Ticket no., name, phone, “diary 56”"
                 value={filters.search}
                 onChange={e => setFilters(f => ({ ...f, search: e.target.value }))}
               />
